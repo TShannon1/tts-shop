@@ -885,7 +885,7 @@
     var flat = { type: "custom-quote", ref: ref, subject: "Free custom quote request from " + c.name + " (" + ref + ")", name: c.name, first_name: c.name.split(" ")[0], email: c.email, phone: c.phone, budget: c.budget,
       summary: lines.join("\n"), html: lines.map(esc).join("<br>"), link: link || location.href, source: "shop custom quote" };
     var btn = f.querySelector("button"); btn.disabled = true; st.className = "status"; st.textContent = "Sending…";
-    var url = CFG.quotes && CFG.quotes.webhookUrl;
+    var url = hookUrl("quote");
     var mail = "mailto:" + ((CFG.quotes && CFG.quotes.email) || CFG.site.email) + "?subject=" + encodeURIComponent(flat.subject) + "&body=" + encodeURIComponent(flat.summary);
     (url ? postFlat(url, flat) : Promise.reject(new Error("no webhook"))).then(function () {
       var box = document.getElementById("cantfind"); box.setAttribute("data-sent", "1");
@@ -1123,6 +1123,12 @@
       summary: o.summary, source: "shop.tonystechsupport.com.au"
     };
   }
+  // Orders and quotes go through the private relay when one is set up; otherwise straight to the webhook.
+  function hookUrl(kind) {
+    var relay = CFG.orders && CFG.orders.relayUrl;
+    if (relay) return relay.replace(/\/$/, "") + "/" + kind;
+    return kind === "quote" ? (CFG.quotes && CFG.quotes.webhookUrl) : (CFG.orders && CFG.orders.webhookUrl);
+  }
   function sendOrder(url, o) { return postFlat(url, flatOrder(o)); }
   function postFlat(url, flat) {
     var timeout = new Promise(function (_, rej) { setTimeout(function () { rej(new Error("timeout")); }, 10000); });
@@ -1149,7 +1155,7 @@
     };
     order.summary = orderText(order);
     var btn = document.getElementById("place"); btn.disabled = true; st.className = "status"; st.textContent = "Sending your order…";
-    var send = CFG.orders.webhookUrl ? sendOrder(CFG.orders.webhookUrl, order) : Promise.reject(new Error("no webhook"));
+    var send = hookUrl("order") ? sendOrder(hookUrl("order"), order) : Promise.reject(new Error("no webhook"));
     send.then(function () { done(true); }, function () { done(false); });
     function done(sent) {
       save("tts-last-order", order);

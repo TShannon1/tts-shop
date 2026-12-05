@@ -892,6 +892,13 @@ BAREBONE_NOTICE = "Barebone kit: memory (RAM), storage and Windows are not inclu
 MODEL_CLAIM = re.compile(r"(?i)\bsales model name\s+([A-Z0-9][A-Z0-9\-/]+)")
 
 
+def public_only(o, drop_hooks):
+    """Settings that are safe to publish: no "_note" keys, and no webhook links once the private relay is in use."""
+    if isinstance(o, dict):
+        return {k: public_only(v, drop_hooks) for k, v in o.items() if not k.startswith("_") and not (drop_hooks and k == "webhookUrl")}
+    return o
+
+
 def tidy_products(products):
     """Fix supplier data problems that would mislead a client. Runs after names are final."""
     fixed = {"titles": 0, "barebone": 0, "mixed": 0, "dropped": 0}
@@ -1098,9 +1105,9 @@ def build(leader_text, dicker_text, out_dir, deals_text=""):
     now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
     public_cfg = {
         "site": CFG["site"], "services": CFG["services"], "payments": CFG["payments"],
-        "orders": CFG["orders"], "callout": CFG["callout"], "roundTo": CFG["pricing"].get("roundTo", 1),
+        "orders": public_only(CFG["orders"], bool(CFG["orders"].get("relayUrl"))), "callout": CFG["callout"], "roundTo": CFG["pricing"].get("roundTo", 1),
         "multiBuy": {k: v for k, v in (CFG["pricing"].get("multiBuy") or {}).items() if k in ("tiers", "minItemPrice")},
-        "quotes": CFG.get("quotes", {}),
+        "quotes": public_only(CFG.get("quotes", {}), bool(CFG["orders"].get("relayUrl"))),
         "returns": CFG.get("returns", {}),
         "categories": [{"id": c[0], "name": c[1]} for c in CATEGORIES],
         "sections": [{"id": c[0], "name": c[1]} for c in SECTIONS],
