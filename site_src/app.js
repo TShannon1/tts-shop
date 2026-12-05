@@ -1,7 +1,7 @@
 /* Tony's Tech Support Shop – front end. Plain JavaScript, no build step. Version v7.10 · 2026-11-17 */
 (function () {
   "use strict";
-  var APP_VERSION = "v8.1";
+  var APP_VERSION = "v8.2";
   var P = [], CFG = null, BYID = {};
   var app = document.getElementById("app");
   var COMPUTER_CATS = { laptops: 1, desktops: 1, handhelds: 1 };
@@ -99,10 +99,10 @@
     if (p.c === "tablets" && /phone/.test(n)) return "phone";
     return p.c;
   }
-  function pic(p, cls) {
+  function pic(p, cls, label) {
     var ic = iconFor(p);
     if (p.img) return '<img src="' + esc(p.img) + '" alt="' + esc(p.n) + '" loading="lazy" class="' + (cls || "") + '" onerror="this.outerHTML=window.__icon(\'' + ic + '\')">';
-    return ICON(ic);
+    return ICON(ic) + (label ? '<span class="nophoto">Photo to come</span>' : "");
   }
   window.__icon = ICON;
   function eta(p) { return p.lt[0] + "–" + p.lt[1] + " days"; }
@@ -338,7 +338,7 @@
   }
   function syncSearch(query) { var q = document.getElementById("hq"); if (q && document.activeElement !== q) q.value = query || ""; }
   function card(p) {
-    return '<div class="cardwrap"><a class="card" href="' + prodUrl(p) + '"><div class="pic">' + pic(p) + '</div><div class="body"><div class="name">' + esc(p.n) + "</div>" +
+    return '<div class="cardwrap"><a class="card" href="' + prodUrl(p) + '"><div class="pic">' + pic(p, "", true) + '</div><div class="body"><div class="name">' + esc(p.n) + "</div>" +
       (p.rf ? '<span class="chip rfchip">Refurbished' + (p.gr ? " · " + esc(p.gr.length === 1 ? "Grade " + p.gr : p.gr) : "") + "</span>" : "") +
       (p.sp.length ? '<div class="chips">' + p.sp.slice(0, 3).map(function (s) { return '<span class="chip">' + esc(s) + "</span>"; }).join("") + "</div>" : "") +
       '<div class="price">' + priceText(p) + "</div>" + (p.su ? '<div class="special">' + esc(p.sl || "Special price") + '</div><div class="hint ends">Ends ' + esc(new Date(p.su).toLocaleString("en-AU", { timeZone: "Australia/Perth", weekday: "short", day: "numeric", month: "short" })) + "</div>" : "") + '<div class="hint">' + availText(p) + "</div>" + (p.low && !p.rf && !p.rq ? '<div class="low">Only a few left</div>' : "") + "</div></a>" + cmpBox(p) + "</div>";
@@ -348,7 +348,7 @@
     var p = BYID[id];
     if (!p) { app.innerHTML = '<div class="empty" style="margin-top:30px"><h2>That product has sold out</h2><p>Stock changes every day. <a href="/#/">See what\'s available</a>, or <a href="' + esc(CFG.site.smsHref) + '">text Tony</a> and I\'ll find you an equivalent.</p></div>' + guarantee(); return; }
     var h = '<div class="crumbs"><a href="/#/">Shop</a> › <a href="/#/c/' + p.c + '">' + esc(catName(p.c)) + "</a></div>";
-    h += '<div class="prod"><div class="gallery">' + galleryHtml(p) + (p.ims ? '<p class="hint photonote">Photo shows this model. Colour, keyboard and ports can vary by configuration.</p>' : "") + "</div><div>";
+    h += '<div class="prod"><div class="gallery">' + galleryHtml(p) + (p.ims ? '<p class="hint photonote">' + (p.rf ? "Stock photo of this model, not the actual unit. Its condition and grade are as described." : "Photo shows this model. Colour, keyboard and ports can vary by configuration.") + "</p>" : "") + "</div><div>";
     h += "<h2>" + esc(p.n) + "</h2>";
     h += '<div class="price" style="font-size:2.2rem">' + priceText(p) + '</div><div class="hint">Includes GST.' + (p.rq ? " Final price confirmed on request." : " Delivery and setup options are in the cart.") + "</div>";
     h += '<div class="meta">';
@@ -385,7 +385,7 @@
   }
   function galleryHtml(p) {
     var imgs = p.img ? [p.img].concat(p.gal || []) : [];
-    if (imgs.length < 2) return pic(p);
+    if (imgs.length < 2) return pic(p, "", true);
     return '<div class="gmain"><img id="gimg" src="' + esc(imgs[0]) + '" alt="' + esc(p.n) + ', photo 1 of ' + imgs.length + '">' +
       '<button type="button" class="gnav prev" id="gprev" aria-label="Previous photo">‹</button><button type="button" class="gnav next" id="gnext" aria-label="Next photo">›</button><span class="gcount" id="gcount">1 / ' + imgs.length + "</span></div>" +
       '<div class="gthumbs" role="list">' + imgs.map(function (u, i) { return '<button type="button" role="listitem" class="gthumb' + (i ? "" : " on") + '" data-gi="' + i + '" aria-label="Show photo ' + (i + 1) + '"><img src="' + esc(u) + '" alt="" loading="lazy"></button>'; }).join("") + "</div>";
