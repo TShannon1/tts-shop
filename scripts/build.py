@@ -429,7 +429,7 @@ def lead_time(item):
 
 
 # ---------------------------------------------------------------- product photos and names (Open Icecat)
-ICECAT_USER = os.environ.get("ICECAT_USER", "openIcecat-live")  # public Open Icecat login, no account needed
+ICECAT_USER = os.environ.get("ICECAT_USER") or "openIcecat-live"  # public Open Icecat login, no account needed
 ICECAT_CACHE = os.environ.get("ICECAT_CACHE", os.path.join(ROOT, ".cache", "icecat.json"))
 ICECAT_MAX = int(os.environ.get("ICECAT_MAX", "5000"))  # new lookups per nightly run
 BRAND_ALIASES = {"DLINK": "D-Link", "WD": "Western Digital", "STARTECH": "StarTech.com", "TPLINK": "TP-Link"}
@@ -833,21 +833,38 @@ def model_family(pr):
 
 
 def borrow_sibling_photos(products):
-    """A product with no photo borrows one from another configuration of the same model."""
-    donors = {}
+    """A product with no photo borrows one from another configuration of the same model (refurbished
+    stock too, shown as a stock photo; a photo you add of one refurbished unit covers the others of that model). Exact model match first; then a looser match on the first five
+    words, used only when every photo found for that looser name is the same picture."""
+    def loose(k):
+        c, _, rest = k.partition("|")
+        w = rest.split()
+        return c + "|" + " ".join(w[:5]) if len(w) >= 3 else ""
+    donors, loose_donors = {}, {}
     for pr in products:
         k = model_family(pr) if pr["img"] and not pr.get("ims") else ""
-        if k and k not in donors:
-            donors[k] = pr["img"]
-    n = 0
+        if k:
+            donors.setdefault(k, pr["img"])
+            lk = loose(k)
+            if lk:
+                loose_donors.setdefault(lk, set()).add(pr["img"])
+    n = n_loose = 0
     for pr in products:
-        if pr["img"] or pr.get("rf"):
+        if pr["img"]:
             continue
         k = model_family(pr)
+        if not k:
+            continue
         if k in donors:
             pr["img"], pr["ims"] = donors[k], 1
             n += 1
-    print(f"Photos borrowed from the same model in another configuration: {n}", file=sys.stderr)
+            continue
+        lk = loose(k)
+        imgs = loose_donors.get(lk)
+        if lk and imgs and len(imgs) == 1:
+            pr["img"], pr["ims"] = next(iter(imgs)), 1
+            n_loose += 1
+    print(f"Photos borrowed from the same model in another configuration: {n} exact, {n_loose} looser match", file=sys.stderr)
 
 
 def write_missing_photos(products, out_dir):

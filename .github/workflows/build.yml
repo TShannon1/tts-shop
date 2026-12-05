@@ -35,6 +35,7 @@ jobs:
         env:
           LEADER_FEED_URL: ${{ secrets.LEADER_FEED_URL }}
           DICKER_FEED_URL: ${{ secrets.DICKER_FEED_URL }}
+          ICECAT_USER: ${{ secrets.ICECAT_USER }}
         run: python3 scripts/build.py --out site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

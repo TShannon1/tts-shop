@@ -1,5 +1,10 @@
 # Changelog – Tony's Tech Support Shop
 
+## v8.2 · 5 Dec 2026
+- Products without a photo now show a type-matched drawing with the words "Photo to come" on cards and product pages.
+- Photo sharing between configurations of the same model is wider: a looser match on the first five words of the model name (only when every photo found for that name is the same picture), and refurbished listings can now borrow a photo too, with a note "Stock photo of this model, not the actual unit". A photo you add of one refurbished unit in the `photos` folder now covers the other units of that model.
+- Optional free Open Icecat account: add a repository secret `ICECAT_USER` (see SETUP.md, Product photos). Without it the shop uses the shared public login as before.
+
 ## v8.1 · 20 Nov 2026
 - Product photos now line up: every photo sits in the same fixed-size box, whatever its shape, so names and prices start at the same height across each row.
 

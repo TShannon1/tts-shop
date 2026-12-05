@@ -78,6 +78,9 @@ label { font-weight: 600; }
 .card .pic { position: relative; aspect-ratio: 4/3; width: 100%; flex: none; overflow: hidden; background: #fff; display: grid; place-items: center; }
 .card .pic img { position: absolute; top: 8%; left: 8%; width: 84%; height: 84%; max-width: none; object-fit: contain; }
 .card .pic svg { width: 64px; height: 64px; color: #c9c9c4; }
+.nophoto { color: var(--muted); font-size: .8rem; font-weight: 600; }
+.card .pic .nophoto { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; }
+.prod .gallery .nophoto { display: block; margin-top: 8px; text-align: center; }
 .card .body { padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
 .card .name { font-size: 1rem; line-height: 1.35; }
 .price { font-family: var(--head); font-size: 1.6rem; letter-spacing: -.04em; }

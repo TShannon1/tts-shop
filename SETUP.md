@@ -1,5 +1,5 @@
 # Tony's Tech Support Shop – setup guide
-Version v8.1 (20 Nov 2026). See CHANGELOG.md for what changed.
+Version v8.2 (5 Dec 2026). See CHANGELOG.md for what changed.
 
 This folder builds **shop.tonystechsupport.com.au**. It is hosted free on GitHub Pages. Every night at about 1:40 am (Perth time), GitHub:
 
@@ -101,7 +101,7 @@ See `stripe-worker/README.md`. You'll need free Stripe and Cloudflare accounts (
 - **Hide products without photos:** set `pricing.hideWithoutPhoto` to `true` in `config.json`.
 
 ### Product photos (more detail)
-Photos and clearer product names come from Open Icecat using its public login, so you don't need to do anything. In a test with your Dicker Data stock, about half the products got a photo and a proper name. Leader's feed adds its own photos once it's active. Results are saved between nightly runs, so each product is only looked up once (unmatched items are retried every 3 weeks). If you ever want more photos, you can register a free Icecat account and add `ICECAT_USER` to the workflow.
+Photos and clearer product names come from Open Icecat using its public login, so you don't need to do anything. In a test with your Dicker Data stock, about half the products got a photo and a proper name. Leader's feed adds its own photos once it's active. Results are saved between nightly runs, so each product is only looked up once (unmatched items are retried every 3 weeks). If you ever want more photos, register a free account at icecat.biz (Open Icecat), then in the repository go to **Settings → Secrets and variables → Actions → New repository secret**, name it `ICECAT_USER` and paste your Icecat username. The workflow already passes it to the build; leave it unset to keep using the shared public login.
 
 ---
 
