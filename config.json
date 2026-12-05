@@ -157,7 +157,7 @@
     "_maxOneWayKm": "Suburbs further than this (straight line) show 'Tony will confirm the cost'."
   },
   "payments": {
-    "_comment": "Shown at checkout and on the order confirmation page. Bank details only appear after an order is placed. Leave a value blank to hide that option.",
+    "_comment": "Shown at checkout and on the order confirmation page. The shop is a static website, so these details are in the public data file and shown on the confirmation page; they are the same details printed on invoices. Leave a value blank to hide that option.",
     "payId": "tony@tonystechsupport.com.au",
     "bankName": "UBank",
     "bsb": "670864",
