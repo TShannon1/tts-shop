@@ -883,6 +883,62 @@ def apply_discount_limits(products):
 
 
 # ---------------------------------------------------------------- main build
+# ---------------------------------------------------------------- listing clean-up
+HOMOGLYPHS = str.maketrans({"А": "A", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P", "С": "C", "Т": "T", "Х": "X",
+                            "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x"})
+PROMO_TITLE = re.compile(r"(?i)\bsave \$\d+ ?ex when you purchase\s*")
+BAREBONE_TEXT = re.compile(r"(?i)\bbarebone\b|\bmemory\s+n/a\b|\bstorage\s+n/a\b")
+BAREBONE_NOTICE = "Barebone kit: memory (RAM), storage and Windows are not included."
+MODEL_CLAIM = re.compile(r"(?i)\bsales model name\s+([A-Z0-9][A-Z0-9\-/]+)")
+
+
+def tidy_products(products):
+    """Fix supplier data problems that would mislead a client. Runs after names are final."""
+    fixed = {"titles": 0, "barebone": 0, "mixed": 0, "dropped": 0}
+    keep = []
+    for p in products:
+        # a power cord is not a desktop
+        if p["c"] == "desktops" and re.search(r"(?i)\bpower cord\b", p["n"]) and not p.get("rf"):
+            fixed["dropped"] += 1
+            continue
+        # tidy the title: look-alike letters, "(LS)" style prefixes, promo wording, repeated words
+        n = p["n"].translate(HOMOGLYPHS)
+        n = re.sub(r"^\s*\((?:LS|LS\d*)\)\s*", "", n)
+        n = PROMO_TITLE.sub("", n)
+        n = re.sub(r"(?i)\b((?:\w+\s+){1,3}\w+)\s+\1\b", r"\1", n)
+        n = re.sub(r"\s+", " ", n).strip()
+        if n != p["n"]:
+            p["n"] = n
+            fixed["titles"] += 1
+        # a description that switches to a different model part-way through is cut where it switches
+        d = p.get("d") or ""
+        bare = bool(BAREBONE_TEXT.search(p["n"] + " " + d))  # judged on the full supplier text, before any cut
+        m = MODEL_CLAIM.search(d)
+        if m and norm_mpn(m.group(1)) != norm_mpn(p["id"]) and norm_mpn(p["id"]) not in norm_mpn(m.group(1)):
+            d = d[:m.start()].strip(" -,;")
+            p["d"] = d if len(d) >= 20 else ""
+            fixed["mixed"] += 1
+            print(f"WARN {p['id']}: description named a different model ({m.group(1)}); cut there", file=sys.stderr)
+        # barebone kits: no OS, and say so
+        if p["c"] == "desktops" and bare:
+            p["os"] = ""
+            p["bb"] = 1
+            if BAREBONE_NOTICE not in p["sp"]:
+                p["sp"] = [BAREBONE_NOTICE.split(": ")[0]] + [x for x in p["sp"] if not re.search(r"(?i)windows", x)]
+            p["d"] = (BAREBONE_NOTICE + " " + (p.get("d") or "")).strip()
+            fixed["barebone"] += 1
+        # laptops/desktops whose title and details name different processors
+        tn = re.search(r"(?i)\b(N\d{3}|i[3579]-\d{4,5}\w*|Ultra\s?[3579]\s?\d{3}\w*)", p["n"])
+        dn = re.findall(r"(?i)\b(N\d{3}|i[3579]-\d{4,5}\w*|Ultra\s?[3579]\s?\d{3}\w*)", d)
+        if tn and dn:
+            t = re.sub(r"\s", "", tn.group(1)).lower()
+            if not any(re.sub(r"\s", "", x).lower() == t for x in dn):
+                print(f"WARN {p['id']}: title says {tn.group(1)} but details say {', '.join(dn[:2])}. Check with the supplier", file=sys.stderr)
+        keep.append(p)
+    print(f"Listing clean-up: {fixed}", file=sys.stderr)
+    return keep
+
+
 def build(leader_text, dicker_text, out_dir, deals_text=""):
     raw = []
     if leader_text:
@@ -1020,6 +1076,7 @@ def build(leader_text, dicker_text, out_dir, deals_text=""):
         pr["os"] = pr["os"] or os_for(brand_raw, name, pr["c"])
         pr["s"] = slug(pr["id"])
     products = drop_promo_duplicates(products)
+    products = tidy_products(products)
     borrow_sibling_photos(products)
     for pr in products:
         pr.pop("_gtin", None); pr.pop("_tried_gtin", None)
