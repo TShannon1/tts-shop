@@ -1046,7 +1046,7 @@ def apply_discount_limits(products):
 
 
 # ---------------------------------------------------------------- what's new and deals
-DEAL_CFG = {"newDays": 14, "dropDays": 14, "dropMinPct": 5, "dropMinDollars": 10, "rrpMinPct": 15, "rrpMinDollars": 50, "rrpMax": 60, "rrpMaxRatio": 1.5, "bulkNew": 300}
+DEAL_CFG = {"newDays": 14, "dropDays": 14, "dropMinPct": 5, "dropMinDollars": 10, "rrpMinPct": 15, "rrpMinDollars": 50, "rrpMax": 60, "rrpMaxRatio": 1.5, "suspectPct": 30, "bulkNew": 300}
 DEAL_CFG.update(CFG.get("deals", {}) or {})
 HISTORY_FILE = os.environ.get("HISTORY_FILE", os.path.join(ROOT, ".cache", "history.json"))
 
@@ -1120,6 +1120,40 @@ def mark_rrp_savings(products):
     for _pct, _save, p, rrp in cands[:DEAL_CFG["rrpMax"]]:
         p["rrp"] = int(math.floor(rrp))
     print(f"Deals: {len(cands)} products priced 15%+ below RRP, showing the best {min(len(cands), DEAL_CFG['rrpMax'])}", file=sys.stderr)
+
+
+HELD_FILE = os.environ.get("HELD_FILE", os.path.join(ROOT, ".cache", "held-deals.json"))
+APPROVED_FILE = os.path.join(ROOT, "deals-approved.json")
+
+
+def hold_suspect_deals(products):
+    """Hide deals that look too good to be true (a saving of suspectPct or more) until Tony approves them
+    by adding their part number to deals-approved.json. The held list is written to HELD_FILE and the
+    workflow emails it (as a GitHub issue). Timed specials Tony set himself are never held."""
+    try:
+        approved = set(json.load(open(APPROVED_FILE)).get("ids", []))
+    except Exception:
+        approved = set()
+    limit = DEAL_CFG["suspectPct"] / 100
+    held = []
+    for p in products:
+        if p.get("su") or p["id"] in approved:
+            continue
+        reason = None
+        if p.get("rrp") and p["rrp"] > p["p"] and (p["rrp"] - p["p"]) / p["rrp"] >= limit:
+            reason = f"{round((p['rrp'] - p['p']) / p['rrp'] * 100)}% below RRP (RRP ${p['rrp']}, our price ${p['p']})"
+            p.pop("rrp")
+        if p.get("was") and p["was"] > p["p"] and (p["was"] - p["p"]) / p["was"] >= limit:
+            reason = (reason + "; " if reason else "") + f"price dropped {round((p['was'] - p['p']) / p['was'] * 100)}% (was ${p['was']}, now ${p['p']})"
+            p.pop("was"); p.pop("wd", None)
+        if reason:
+            held.append({"id": p["id"], "name": p["n"], "price": p["p"], "supplier": {1: "Leader", 2: "Dicker Data", 3: "Ingram Micro"}.get(p.get("k"), str(p.get("k"))), "reason": reason})
+    try:
+        os.makedirs(os.path.dirname(HELD_FILE), exist_ok=True)
+        json.dump(held, open(HELD_FILE, "w"), indent=1)
+    except OSError as e:
+        print(f"Could not save held deals: {e}", file=sys.stderr)
+    print(f"Deals held for review: {len(held)}", file=sys.stderr)
 
 
 # ---------------------------------------------------------------- main build
@@ -1352,6 +1386,7 @@ def build(leader_text, dicker_text, out_dir, deals_text="", ingram_text=""):
     stats["kept"] = len(products)
     now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
     track_history(products, now)
+    hold_suspect_deals(products)
     for pr in products:
         pr.pop("_rrp", None)
 

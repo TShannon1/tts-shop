@@ -1,5 +1,8 @@
 # Changelog – Tony's Tech Support Shop
 
+## v8.7 · 7 Dec 2026
+- Deals that look too good to be true (30% or more below RRP, or a price drop of 30% or more) are now **hidden** until you approve them. Each nightly run opens (or updates) a GitHub issue called "Deals held for review" listing them, and GitHub emails you when the held list changes. To show one, add its part number to `deals-approved.json`. Timed specials you set yourself are never held. Change the 30% with `deals.suspectPct` in config.json.
+
 ## v8.6 · 7 Dec 2026
 - Sales & deals: supplier RRP figures that are not believable (more than 1.5x the shop price, such as placeholder $109,998 values) are ignored, and support plans and similar items are never shown as "Save $X off RRP". Adjust with `deals.rrpMaxRatio` in config.json.
 
