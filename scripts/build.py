@@ -1045,6 +1045,76 @@ def apply_discount_limits(products):
         pr["md"] = ok[-1] if ok else 0
 
 
+# ---------------------------------------------------------------- what's new and deals
+DEAL_CFG = {"newDays": 14, "dropDays": 14, "dropMinPct": 5, "dropMinDollars": 10, "rrpMinPct": 15, "rrpMinDollars": 50, "rrpMax": 60, "bulkNew": 300}
+DEAL_CFG.update(CFG.get("deals", {}) or {})
+HISTORY_FILE = os.environ.get("HISTORY_FILE", os.path.join(ROOT, ".cache", "history.json"))
+
+
+def track_history(products, now):
+    """Mark products that are new (first seen in the last few days) or have had a price drop.
+    History is kept between nightly runs in .cache/history.json. With no history yet (first run, or
+    the cache was cleared) everything is recorded as already seen, so nothing is wrongly shown as new."""
+    today = now.date().isoformat()
+    now_ms = int(now.timestamp() * 1000)
+    day_ms = 86400000
+    try:
+        hist = json.load(open(HISTORY_FILE))
+    except Exception:
+        hist = None
+    first_run = hist is None
+    items = {} if first_run else hist.get("items", {})
+    fresh = [p for p in products if p["id"] not in items]
+    bulk = (not first_run) and len(fresh) > max(DEAL_CFG["bulkNew"], len(products) * 0.1)
+    if first_run or bulk:
+        print(f"What's new: {'no history yet' if first_run else f'{len(fresh)} products appeared at once (a new feed?)'}; recording them as already seen", file=sys.stderr)
+    n_new = n_drop = 0
+    for p in products:
+        rec = items.get(p["id"])
+        if rec is None:
+            rec = {"f": 0 if (first_run or bulk) else now_ms, "p": p["p"]}
+            items[p["id"]] = rec
+        elif p["p"] < rec["p"]:
+            drop = rec["p"] - p["p"]
+            if drop >= DEAL_CFG["dropMinDollars"] and drop / rec["p"] * 100 >= DEAL_CFG["dropMinPct"]:
+                rec["was"], rec["wd"] = rec["p"], now_ms
+            rec["p"] = p["p"]
+        elif p["p"] > rec["p"]:
+            rec["p"] = p["p"]
+            rec.pop("was", None); rec.pop("wd", None)
+        rec["s"] = today
+        if rec.get("f") and now_ms - rec["f"] < DEAL_CFG["newDays"] * day_ms and not p.get("rq"):
+            p["nw"] = rec["f"]; n_new += 1
+        if rec.get("was") and rec["was"] > p["p"] and now_ms - rec.get("wd", 0) < DEAL_CFG["dropDays"] * day_ms:
+            p["was"], p["wd"] = rec["was"], rec["wd"]; n_drop += 1
+        elif rec.get("was") and now_ms - rec.get("wd", 0) >= DEAL_CFG["dropDays"] * day_ms:
+            rec.pop("was", None); rec.pop("wd", None)
+    keep = {p["id"] for p in products}  # forget products that have gone for 60+ days
+    for k in [k for k in items if k not in keep and (now - datetime.datetime.fromisoformat(items[k].get("s", today)).replace(tzinfo=now.tzinfo)).days > 60]:
+        del items[k]
+    try:
+        os.makedirs(os.path.dirname(HISTORY_FILE), exist_ok=True)
+        json.dump({"items": items}, open(HISTORY_FILE, "w"), separators=(",", ":"))
+    except OSError as e:
+        print(f"Could not save history: {e}", file=sys.stderr)
+    print(f"What's new: {n_new} new products, {n_drop} price drops", file=sys.stderr)
+
+
+def mark_rrp_savings(products):
+    """Show "RRP $X" on supplier items priced well below the recommended retail price (best few only)."""
+    cands = []
+    for p in products:
+        rrp = p.get("_rrp") or 0
+        if p.get("k") in (1, 2, 3) and not p.get("rf") and rrp > p["p"]:
+            save = rrp - p["p"]
+            if save >= DEAL_CFG["rrpMinDollars"] and save / rrp * 100 >= DEAL_CFG["rrpMinPct"]:
+                cands.append((save / rrp, save, p, rrp))
+    cands.sort(key=lambda x: (-x[0], -x[1]))
+    for _pct, _save, p, rrp in cands[:DEAL_CFG["rrpMax"]]:
+        p["rrp"] = int(math.floor(rrp))
+    print(f"Deals: {len(cands)} products priced 15%+ below RRP, showing the best {min(len(cands), DEAL_CFG['rrpMax'])}", file=sys.stderr)
+
+
 # ---------------------------------------------------------------- main build
 # ---------------------------------------------------------------- listing clean-up
 HOMOGLYPHS = str.maketrans({"А": "A", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P", "С": "C", "Т": "T", "Х": "X",
@@ -1191,6 +1261,7 @@ def build(leader_text, dicker_text, out_dir, deals_text="", ingram_text=""):
             "pe": 1 if it["perth"] > 0 else 0,
             "os": os_for(it["brand"], it["name"], it["cat"]),
             "k": it["src"],
+            "_rrp": it["rrpInc"] if it["rrpInc"] == it["rrpInc"] else 0,
             "_floor": (it["costEx"] + CFG["pricing"]["freightExGst"].get(it["cat"], 10)) * (1 + CFG["pricing"]["gst"]),
             **({"rf": 1, "gr": refurb_grade(it["name"])} if it.get("rf") else {}),
         })
@@ -1265,12 +1336,17 @@ def build(leader_text, dicker_text, out_dir, deals_text="", ingram_text=""):
     for pr in products:
         pr.pop("_gtin", None); pr.pop("_tried_gtin", None)
     apply_discount_limits(products)
+    mark_rrp_savings(products)
     if CFG["pricing"].get("hideWithoutPhoto"):
         before = len(products)
         products = [p for p in products if p["img"]]
         print(f"Hid {before - len(products)} products without a photo", file=sys.stderr)
     products.sort(key=lambda x: (x["c"], x["p"]))
     stats["kept"] = len(products)
+    now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
+    track_history(products, now)
+    for pr in products:
+        pr.pop("_rrp", None)
 
     # ---- write the site
     if os.path.exists(out_dir):
@@ -1282,7 +1358,7 @@ def build(leader_text, dicker_text, out_dir, deals_text="", ingram_text=""):
     now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
     public_cfg = {
         "site": CFG["site"], "services": CFG["services"], "payments": CFG["payments"],
-        "orders": public_only(CFG["orders"], bool(CFG["orders"].get("relayUrl"))), "callout": CFG["callout"], "roundTo": CFG["pricing"].get("roundTo", 1),
+        "orders": public_only(CFG["orders"], bool(CFG["orders"].get("relayUrl"))), "callout": CFG["callout"], "deals": {"newDays": DEAL_CFG["newDays"], "dropDays": DEAL_CFG["dropDays"]}, "roundTo": CFG["pricing"].get("roundTo", 1),
         "multiBuy": {k: v for k, v in (CFG["pricing"].get("multiBuy") or {}).items() if k in ("tiers", "minItemPrice")},
         "quotes": public_only(CFG.get("quotes", {}), bool(CFG["orders"].get("relayUrl"))),
         "returns": CFG.get("returns", {}),

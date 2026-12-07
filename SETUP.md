@@ -1,5 +1,5 @@
 # Tony's Tech Support Shop – setup guide
-Version v8.3 (7 Dec 2026). See CHANGELOG.md for what changed.
+Version v8.5 (7 Dec 2026). See CHANGELOG.md for what changed.
 
 This folder builds **shop.tonystechsupport.com.au**. It is hosted free on GitHub Pages. Every night at about 1:40 am (Perth time), GitHub:
 
