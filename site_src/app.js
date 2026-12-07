@@ -1,7 +1,7 @@
 /* Tony's Tech Support Shop – front end. Plain JavaScript, no build step. Version v7.10 · 2026-11-17 */
 (function () {
   "use strict";
-  var APP_VERSION = "v8.2";
+  var APP_VERSION = "v8.3";
   var P = [], CFG = null, BYID = {};
   var app = document.getElementById("app");
   var COMPUTER_CATS = { laptops: 1, desktops: 1, handhelds: 1 };
@@ -560,7 +560,7 @@
     ["size", "I want something lighter, bigger or different"],
     ["other", "Something else"]
   ];
-  function defaultPick() { return { replacing: "", age: "", oldRam: 0, oldSto: 0, oldDisk: "", oldModel: "", why: [], whyApp: "", uses: [], type: "any", budget: 2000, extras: [], refurb: "both", gradeA: false, special: "" }; }
+  function defaultPick() { return { replacing: "", age: "", oldRam: 0, oldSto: 0, oldDisk: "", oldModel: "", why: [], whyApp: "", uses: [], type: "any", budget: 2000, extras: [], refurb: "both", gradeA: false, special: "", minRam: 0, minSto: 0, minCpu: 0, gpu: false, perf: "", scr: "" }; }
   function pickFromLink() {
     var m = location.hash.match(/[#&]a=([^&]+)/);
     if (!m) return null;
@@ -607,8 +607,17 @@
     h += '<fieldset><legend>6. New or refurbished?</legend><p class="hint">Refurbished computers are checked, cleaned and graded, and cost much less. I set them up just like new ones.</p>' +
       radios("rf", [["both", "Show me both"], ["new", "Brand new only"], ["refurb", "Refurbished only"]], q.refurb) +
       '<label class="opt"><input type="checkbox" id="gradeA"' + (q.gradeA ? " checked" : "") + '><span class="t">Refurbished must be Grade A (looks like new)</span></label></fieldset>';
-    // 7. extras (special requests now go in the free custom quote form)
-    h += '<fieldset><legend>7. Anything else that matters?</legend>' + checks("extra", [["portable", "Light and easy to carry (14\" or smaller)"], ["bigscreen", "A big screen"], ["tch", "A touchscreen"], ["perth", "Ready quickly (already in stock in Perth)"]], q.extras) +
+    // 7. fine-tune the specs (all optional)
+    h += '<fieldset><legend>7. Fine-tune the specs <span class="hint" style="font-weight:400">(optional)</span></legend><p class="hint">Leave these on "Any" and I\'ll choose for you. Set them if you know what you want, and I\'ll only show computers that meet them. If nothing does, I\'ll relax the least important ones and tell you.</p><div class="qgrid">' +
+      sel("sram", "Memory (RAM)", [["0", "Any"], ["8", "8GB or more"], ["16", "16GB or more"], ["32", "32GB or more"]], q.minRam) +
+      sel("ssto", "Storage", [["0", "Any"], ["256", "256GB or more"], ["512", "512GB or more"], ["1000", "1TB or more"], ["2000", "2TB or more"]], q.minSto) +
+      sel("scpu", "Processor (CPU)", [["0", "Any"], ["2", "Mid-range: Core i5, Ryzen 5 or better"], ["3", "Fast: Core i7, Ryzen 7 or better"], ["4", "Top: Core i9, Ryzen 9"]], q.minCpu) +
+      sel("sgpu", "Graphics (GPU)", [["", "Any"], ["1", "Dedicated graphics card (games, 3D, video)"]], q.gpu ? "1" : "") +
+      sel("sperf", "Performance", [["", "Any"], ["everyday", "Everyday: web, email, office"], ["fast", "Fast: many apps, photo editing"], ["max", "Very fast: video editing, gaming, heavy work"]], q.perf) +
+      sel("sscr", "Screen size", [["", "Any"], ["small", "Compact: 14\" or smaller"], ["mid", "Medium: 15\" to 16\""], ["large", "Large: 17\" or bigger"]], q.scr) +
+      '</div><p class="hint">Screen size applies to laptops and all-in-ones. A desktop tower has no built-in screen.</p></fieldset>';
+    // 8. extras (special requests now go in the free custom quote form)
+    h += '<fieldset><legend>8. Anything else that matters?</legend>' + checks("extra", [["portable", "Light and easy to carry (14\" or smaller)"], ["bigscreen", "A big screen"], ["tch", "A touchscreen"], ["perth", "Ready quickly (already in stock in Perth)"]], q.extras) +
       "</fieldset>";
     h += '<p><button class="btn">Show me my options</button></p><div class="status" id="pkStatus" role="status"></div></form><div id="pkres" aria-live="polite"></div>' + guarantee();
     app.innerHTML = h;
@@ -629,7 +638,8 @@
         uses: vals("use"), type: (form.querySelector("input[name=type]:checked") || { value: "any" }).value,
         budget: b === "custom" ? Math.max(0, Math.round(Number(budc.value) || 0)) : Number(b),
         extras: vals("extra"), refurb: (form.querySelector("input[name=rf]:checked") || { value: "both" }).value,
-        gradeA: document.getElementById("gradeA").checked, special: q.special || ""
+        gradeA: document.getElementById("gradeA").checked, special: q.special || "",
+        minRam: Number(val("sram")) || 0, minSto: Number(val("ssto")) || 0, minCpu: Number(val("scpu")) || 0, gpu: val("sgpu") === "1", perf: val("sperf"), scr: val("sscr")
       };
     }
     form.onsubmit = function (e) {
@@ -664,7 +674,36 @@
     if (x === "perth") return !!p.pe;
     return true;
   }
-  var EXTRA_NAMES = { portable: "light and portable", bigscreen: "big screen", tch: "touchscreen", perth: "in stock in Perth", minspec: "at least as much memory and storage as your current one" };
+  var EXTRA_NAMES = { portable: "light and portable", bigscreen: "big screen", tch: "touchscreen", perth: "in stock in Perth", minspec: "at least as much memory and storage as your current one", s_ram: "the memory (RAM) amount", s_sto: "the storage size", s_cpu: "the processor level", s_gpu: "dedicated graphics", s_perf: "the performance level", s_scr: "the screen size" };
+  var PERF_NAMES = { everyday: "everyday", fast: "fast", max: "very fast" };
+  function specKeys(q) {
+    var k = [];
+    if (q.minRam) k.push("s_ram"); if (q.minSto) k.push("s_sto"); if (q.minCpu) k.push("s_cpu");
+    if (q.gpu) k.push("s_gpu"); if (q.perf) k.push("s_perf"); if (q.scr) k.push("s_scr");
+    return k;
+  }
+  // A product must have the spec on record to pass: if the listing doesn't say, I don't guess.
+  function specOk(p, q, x) {
+    if (x === "s_ram") return (p.ram || 0) >= q.minRam;
+    if (x === "s_sto") return (p.sto || 0) >= q.minSto;
+    if (x === "s_cpu") return (p.cpu || 0) >= q.minCpu;
+    if (x === "s_gpu") return !!p.gpu;
+    if (x === "s_perf") {
+      var c = p.cpu || 0, r = p.ram || 0;
+      if (q.perf === "everyday") return c >= 1 && r >= 8;
+      if (q.perf === "fast") return c >= 2 && r >= 16;
+      if (q.perf === "max") return c >= 3 && r >= 16 && (!!p.gpu || c >= 4);
+      return true;
+    }
+    if (x === "s_scr") {
+      if (!p.scr) return false;
+      if (q.scr === "small") return p.scr <= 14.5;
+      if (q.scr === "mid") return p.scr > 14.5 && p.scr <= 16.5;
+      if (q.scr === "large") return p.scr > 16.5;
+      return true;
+    }
+    return true;
+  }
   function minSpec(q) {
     var ram = q.oldRam || 0, sto = q.oldSto || 0;
     if (q.why.indexOf("slow") >= 0 && ram) ram = Math.min(Math.max(ram * 2, 8), 16);
@@ -683,6 +722,7 @@
       if (!q.uses.every(function (x) { return u.indexOf(x) >= 0; })) return false;
       return extras.every(function (x) {
         if (x === "minspec") return (!ms.ram || !p.ram || p.ram >= ms.ram) && (!ms.sto || !p.sto || p.sto >= ms.sto);
+        if (x.indexOf("s_") === 0) return specOk(p, q, x);
         return extraOk(p, x);
       });
     });
@@ -748,7 +788,7 @@
     var box = document.getElementById("pkres");
     if (!q.uses.length) { box.innerHTML = '<div class="note">Please tick at least one thing you\'ll use it for (question 3).</div>'; return; }
     function inBudget(p) { return !q.budget || p.p <= q.budget; }
-    var keep = q.extras.slice(), dropped = [], order = ["perth", "tch", "minspec", "bigscreen", "portable"];
+    var keep = q.extras.slice().concat(specKeys(q)), dropped = [], order = ["perth", "tch", "minspec", "bigscreen", "portable", "s_perf", "s_scr", "s_cpu", "s_gpu", "s_sto", "s_ram"];
     if (q.oldRam || q.oldSto) keep.push("minspec");
     var all = pickMatches(q, keep), within = all.filter(inBudget);
     while (within.length < 3 && keep.length) {
@@ -813,6 +853,12 @@
     L.push("Budget: " + (q.budget ? "up to " + money(q.budget) : "no set budget"));
     L.push("New or refurbished: " + ({ both: "either", "new": "new only", refurb: "refurbished only" }[q.refurb] || "either") + (q.gradeA ? ", Grade A only" : ""));
     if (q.extras.length) L.push("Also wants: " + q.extras.map(function (x) { return EXTRA_NAMES[x]; }).join(", "));
+    var sp = [];
+    if (q.minRam) sp.push(q.minRam + "GB+ RAM"); if (q.minSto) sp.push((q.minSto >= 1000 ? q.minSto / 1000 + "TB" : q.minSto + "GB") + "+ storage");
+    if (q.minCpu) sp.push(({ 2: "Core i5/Ryzen 5+", 3: "Core i7/Ryzen 7+", 4: "Core i9/Ryzen 9" })[q.minCpu] + " processor");
+    if (q.gpu) sp.push("dedicated graphics"); if (q.perf) sp.push((PERF_NAMES[q.perf] || q.perf) + " performance");
+    if (q.scr) sp.push(({ small: "14\" or smaller", mid: "15-16\"", large: "17\"+" })[q.scr] + " screen");
+    if (sp.length) L.push("Specs wanted: " + sp.join(", "));
     if (q.special) L.push("Special requests: " + q.special);
     return L;
   }

@@ -1,5 +1,5 @@
 # Tony's Tech Support Shop – setup guide
-Version v8.2 (5 Dec 2026). See CHANGELOG.md for what changed.
+Version v8.3 (7 Dec 2026). See CHANGELOG.md for what changed.
 
 This folder builds **shop.tonystechsupport.com.au**. It is hosted free on GitHub Pages. Every night at about 1:40 am (Perth time), GitHub:
 
@@ -131,3 +131,18 @@ python3 scripts/build.py --dicker-file Dicker.csv --leader-file Leader.csv --out
 cd site && python3 -m http.server 8000
 ```
 Then open http://localhost:8000. Don't upload the CSV files or the `site` folder to GitHub (they're blocked by `.gitignore`).
+
+
+## Ingram Micro feed (third supplier)
+
+Ingram sends a daily stock and price file by SFTP (`STDPRICE_FULL.TXT.zip`). The build downloads and merges it automatically. Because this repository is public, the login must **never** be typed into a file here. Add these as repository secrets (**Settings → Secrets and variables → Actions → New repository secret**):
+
+| Name | Value |
+|---|---|
+| `INGRAM_SFTP_USER` | the username in Ingram's email (starts `au_standard_reports_`) |
+| `INGRAM_SFTP_PASS` | the password in Ingram's email |
+| `INGRAM_SFTP_FINGERPRINT` | (optional, recommended) the server key shown in the first build log line `Ingram: server key SHA256 ...`, so later runs refuse a fake server |
+
+Then run **Actions → Update shop → Run workflow** and open the build log. The lines starting `Ingram:` show the file's columns, how many rows were read, how many products use Ingram's price, and which Ingram categories didn't match a shop category. Ingram's file layout isn't published, so if a column isn't recognised, send those log lines and the matching can be adjusted.
+
+Notes: Ingram's price is the default-account price (ex GST), so your negotiated or web-only prices can differ. Ingram stock is treated as interstate (not "in stock in Perth"). Delete the password from the email thread once it's saved as a secret, and ask Ingram to change it if it was shared anywhere else.
