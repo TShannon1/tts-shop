@@ -1046,7 +1046,7 @@ def apply_discount_limits(products):
 
 
 # ---------------------------------------------------------------- what's new and deals
-DEAL_CFG = {"newDays": 14, "dropDays": 14, "dropMinPct": 5, "dropMinDollars": 10, "rrpMinPct": 15, "rrpMinDollars": 50, "rrpMax": 60, "bulkNew": 300}
+DEAL_CFG = {"newDays": 14, "dropDays": 14, "dropMinPct": 5, "dropMinDollars": 10, "rrpMinPct": 15, "rrpMinDollars": 50, "rrpMax": 60, "rrpMaxRatio": 1.5, "bulkNew": 300}
 DEAL_CFG.update(CFG.get("deals", {}) or {})
 HISTORY_FILE = os.environ.get("HISTORY_FILE", os.path.join(ROOT, ".cache", "history.json"))
 
@@ -1100,12 +1100,19 @@ def track_history(products, now):
     print(f"What's new: {n_new} new products, {n_drop} price drops", file=sys.stderr)
 
 
+NOT_A_DEAL = re.compile(r"(?i)\bCON-[A-Z0-9]+|\bCx (level|support)\b|tuner board|kiosk|\bsupport\b|\bwty\b only")
+
+
 def mark_rrp_savings(products):
     """Show "RRP $X" on supplier items priced well below the recommended retail price (best few only)."""
     cands = []
     for p in products:
         rrp = p.get("_rrp") or 0
-        if p.get("k") in (1, 2, 3) and not p.get("rf") and rrp > p["p"]:
+        if p.get("k") in (1, 2, 3) and not p.get("rf") and rrp > p["p"] and not NOT_A_DEAL.search(p.get("_raw", "")):
+            # Supplier RRP fields are often placeholders ($109,998) or stale. A believable RRP is no more than
+            # about 1.5x our price, so anything beyond that is ignored rather than shown as a "saving".
+            if rrp > p["p"] * DEAL_CFG["rrpMaxRatio"]:
+                continue
             save = rrp - p["p"]
             if save >= DEAL_CFG["rrpMinDollars"] and save / rrp * 100 >= DEAL_CFG["rrpMinPct"]:
                 cands.append((save / rrp, save, p, rrp))

@@ -1,5 +1,8 @@
 # Changelog – Tony's Tech Support Shop
 
+## v8.6 · 7 Dec 2026
+- Sales & deals: supplier RRP figures that are not believable (more than 1.5x the shop price, such as placeholder $109,998 values) are ignored, and support plans and similar items are never shown as "Save $X off RRP". Adjust with `deals.rrpMaxRatio` in config.json.
+
 ## v8.5 · 7 Dec 2026
 - New **What's new** page (/#/c/new), a home page strip and a header link: products added to the shop in the last 14 days, newest first, with a green "New" badge.
 - The Special deals page is now **Sales & deals**. It lists limited-time specials first, then recent price drops (5% or more, in the last 14 days, shown as "Was $X") and the best products priced 15% or more below the recommended retail price (shown as "Save $X off RRP"). Default sort is "Best deals".
