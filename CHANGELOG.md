@@ -1,5 +1,8 @@
 # Changelog – Tony's Tech Support Shop
 
+## v8.4 · 7 Dec 2026
+- Help me choose: the Screen size dropdown now has "Desktop tower or NUC (no screen)", which shows only desktops without a built-in screen.
+
 ## v8.3 · 7 Dec 2026
 - **Ingram Micro** is now a third supplier. The nightly build downloads `STDPRICE_FULL.TXT.zip` from Ingram's SFTP server and merges it with Leader and Dicker Data (cheapest price wins, as before). The login is read from repository secrets only (see SETUP.md, Ingram Micro); nothing is stored in the repository. If the download fails the shop still builds from the other suppliers.
 - **Help me choose** has a new optional step "Fine-tune the specs": minimum memory (RAM) and storage, processor level, dedicated graphics, performance level (everyday, fast, very fast) and screen size. If nothing matches, the least important ones are relaxed and the page says which were left out. The choices are saved with the results link and included in quote requests.

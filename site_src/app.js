@@ -1,7 +1,7 @@
 /* Tony's Tech Support Shop – front end. Plain JavaScript, no build step. Version v7.10 · 2026-11-17 */
 (function () {
   "use strict";
-  var APP_VERSION = "v8.3";
+  var APP_VERSION = "v8.4";
   var P = [], CFG = null, BYID = {};
   var app = document.getElementById("app");
   var COMPUTER_CATS = { laptops: 1, desktops: 1, handhelds: 1 };
@@ -614,8 +614,8 @@
       sel("scpu", "Processor (CPU)", [["0", "Any"], ["2", "Mid-range: Core i5, Ryzen 5 or better"], ["3", "Fast: Core i7, Ryzen 7 or better"], ["4", "Top: Core i9, Ryzen 9"]], q.minCpu) +
       sel("sgpu", "Graphics (GPU)", [["", "Any"], ["1", "Dedicated graphics card (games, 3D, video)"]], q.gpu ? "1" : "") +
       sel("sperf", "Performance", [["", "Any"], ["everyday", "Everyday: web, email, office"], ["fast", "Fast: many apps, photo editing"], ["max", "Very fast: video editing, gaming, heavy work"]], q.perf) +
-      sel("sscr", "Screen size", [["", "Any"], ["small", "Compact: 14\" or smaller"], ["mid", "Medium: 15\" to 16\""], ["large", "Large: 17\" or bigger"]], q.scr) +
-      '</div><p class="hint">Screen size applies to laptops and all-in-ones. A desktop tower has no built-in screen.</p></fieldset>';
+      sel("sscr", "Screen size", [["", "Any"], ["small", "Compact: 14\" or smaller"], ["mid", "Medium: 15\" to 16\""], ["large", "Large: 17\" or bigger"], ["none", "Desktop tower or NUC (no screen)"]], q.scr) +
+      '</div><p class="hint">Screen size applies to laptops and all-in-ones. Choose "no screen" for a desktop tower or NUC that you plug into your own monitor.</p></fieldset>';
     // 8. extras (special requests now go in the free custom quote form)
     h += '<fieldset><legend>8. Anything else that matters?</legend>' + checks("extra", [["portable", "Light and easy to carry (14\" or smaller)"], ["bigscreen", "A big screen"], ["tch", "A touchscreen"], ["perth", "Ready quickly (already in stock in Perth)"]], q.extras) +
       "</fieldset>";
@@ -696,6 +696,7 @@
       return true;
     }
     if (x === "s_scr") {
+      if (q.scr === "none") return p.c === "desktops" && !p.scr;
       if (!p.scr) return false;
       if (q.scr === "small") return p.scr <= 14.5;
       if (q.scr === "mid") return p.scr > 14.5 && p.scr <= 16.5;
@@ -857,7 +858,7 @@
     if (q.minRam) sp.push(q.minRam + "GB+ RAM"); if (q.minSto) sp.push((q.minSto >= 1000 ? q.minSto / 1000 + "TB" : q.minSto + "GB") + "+ storage");
     if (q.minCpu) sp.push(({ 2: "Core i5/Ryzen 5+", 3: "Core i7/Ryzen 7+", 4: "Core i9/Ryzen 9" })[q.minCpu] + " processor");
     if (q.gpu) sp.push("dedicated graphics"); if (q.perf) sp.push((PERF_NAMES[q.perf] || q.perf) + " performance");
-    if (q.scr) sp.push(({ small: "14\" or smaller", mid: "15-16\"", large: "17\"+" })[q.scr] + " screen");
+    if (q.scr) sp.push(q.scr === "none" ? "desktop tower or NUC (no screen)" : ({ small: "14\" or smaller", mid: "15-16\"", large: "17\"+" })[q.scr] + " screen");
     if (sp.length) L.push("Specs wanted: " + sp.join(", "));
     if (q.special) L.push("Special requests: " + q.special);
     return L;
