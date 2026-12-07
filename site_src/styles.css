@@ -405,3 +405,6 @@ nav.top a.dealslink { font-weight: 700; }
 nav.top a.dealslink::before { content: ""; display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: #e0a800; margin-right: .35em; vertical-align: middle; }
 nav.top a.dealslink[hidden] { display: none; }
 @media (max-width: 480px) { nav.top a { padding: 6px 5px; } nav.top a.dealslink::before { display: none; } }
+
+.chip.newchip { background: #0a7d3c; color: #fff; font-weight: 700; }
+.dealstrip.newstrip { margin-top: 18px; }

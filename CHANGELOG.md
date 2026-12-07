@@ -1,5 +1,10 @@
 # Changelog – Tony's Tech Support Shop
 
+## v8.5 · 7 Dec 2026
+- New **What's new** page (/#/c/new), a home page strip and a header link: products added to the shop in the last 14 days, newest first, with a green "New" badge.
+- The Special deals page is now **Sales & deals**. It lists limited-time specials first, then recent price drops (5% or more, in the last 14 days, shown as "Was $X") and the best products priced 15% or more below the recommended retail price (shown as "Save $X off RRP"). Default sort is "Best deals".
+- How it works: the nightly build remembers each product's first-seen date and price in `.cache/history.json` (kept between runs by the workflow cache). The first run, or a run after the cache is cleared, records everything as already seen so nothing is wrongly marked new, and if more than 300 products appear at once (for example a new supplier feed) they are treated the same way. Thresholds can be changed with a `deals` block in config.json (`newDays`, `dropDays`, `dropMinPct`, `dropMinDollars`, `rrpMinPct`, `rrpMinDollars`, `rrpMax`, `bulkNew`).
+
 ## v8.3 · 7 Dec 2026
 - **Ingram Micro** is now a third supplier. The nightly build downloads `STDPRICE_FULL.TXT.zip` from Ingram's SFTP server and merges it with Leader and Dicker Data (cheapest price wins, as before). The login is read from repository secrets only (see SETUP.md, Ingram Micro); nothing is stored in the repository. If the download fails the shop still builds from the other suppliers.
 - **Help me choose** has a new optional step "Fine-tune the specs": minimum memory (RAM) and storage, processor level, dedicated graphics, performance level (everyday, fast, very fast) and screen size. If nothing matches, the least important ones are relaxed and the page says which were left out. The choices are saved with the results link and included in quote requests.

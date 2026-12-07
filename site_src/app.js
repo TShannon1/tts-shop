@@ -19,6 +19,23 @@
   function r5(n) { var step = (CFG && CFG.roundTo) || 1; return Math.ceil(n / step - 1e-9) * step; }
   function availText(p) { return p.rq ? "Price and stock on request" : p.pe ? "In stock in Perth" : "Available to order"; }
   function priceText(p) { return p.exp ? "Price on request" : p.rq ? (p.pmax ? money(p.p) + "–" + money(p.pmax) : "From " + money(p.p)) : money(p.p); }
+  var DAY = 86400000;
+  function newDays() { return ((CFG && CFG.deals) || {}).newDays || 14; }
+  function isNew(p) { return !!p.nw && !p.rq && Date.now() - p.nw < newDays() * DAY; }
+  function dropOf(p) { return p.was && p.was > p.p && !p.rq && Date.now() - (p.wd || 0) < (((CFG && CFG.deals) || {}).dropDays || 14) * DAY ? p.was - p.p : 0; }
+  function rrpSave(p) { return p.rrp && p.rrp > p.p && !p.rq ? p.rrp - p.p : 0; }
+  function isDeal(p) { return !!p.su || !!dropOf(p) || !!rrpSave(p); }
+  function dealScore(p) { return p.su ? p.su : 1e15 - Math.max(dropOf(p), rrpSave(p)) * 1e6; }
+  // Small badges and notes shown on cards and product pages.
+  function tagsFor(p) {
+    var h = "";
+    if (isNew(p)) h += '<span class="chip badge newchip">New</span>';
+    if (p.su) return h;
+    var d = dropOf(p), r = rrpSave(p);
+    if (d) h += '<div class="special">Price drop: save ' + money(d) + '</div><div class="hint">Was ' + money(p.was) + "</div>";
+    else if (r) h += '<div class="special">Save ' + money(r) + ' off RRP</div><div class="hint">RRP ' + money(p.rrp) + "</div>";
+    return h;
+  }
   // Limited-time prices: once the end time passes, the item switches to "Price and stock on request" (also done at the nightly update).
   function applyExpiry() {
     var now = Date.now(), changed = false;
@@ -48,7 +65,7 @@
   // ---------------------------------------------------------------- helpers
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function money(n) { if (n < 0) return "−" + money(-n); return "$" + Number(n).toLocaleString("en-AU", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
-  function catName(id) { if (id === "refurbished") return "Refurbished"; if (id === "deals") return "Special deals"; var sx = ((CFG && CFG.sections) || []).filter(function (x) { return x.id === id; })[0]; if (sx) return sx.name; var c = (CFG.categories || []).filter(function (x) { return x.id === id; })[0]; return c ? c.name : id; }
+  function catName(id) { if (id === "refurbished") return "Refurbished"; if (id === "deals") return "Sales & deals"; if (id === "new") return "What's new"; var sx = ((CFG && CFG.sections) || []).filter(function (x) { return x.id === id; })[0]; if (sx) return sx.name; var c = (CFG.categories || []).filter(function (x) { return x.id === id; })[0]; return c ? c.name : id; }
   function ICON(cat) {
     var paths = {
       laptops: '<rect x="12" y="12" width="40" height="26" rx="2"/><path d="M6 46h52l-4-6H10z"/>',
@@ -60,6 +77,7 @@
       networking: '<path d="M10 26a32 32 0 0 1 44 0M17 33a22 22 0 0 1 30 0M24 40a12 12 0 0 1 16 0"/><circle cx="32" cy="48" r="3"/>',
       handhelds: '<rect x="6" y="20" width="52" height="24" rx="10"/><rect x="22" y="24" width="20" height="16" rx="1"/><path d="M13 32h5M15.5 29.5v5"/><circle cx="49" cy="30" r="1.5"/><circle cx="49" cy="35" r="1.5"/>',
       deals: '<path d="M34 6H54v20L28 52 8 32z"/><circle cx="44" cy="16" r="4"/>',
+      "new": '<path d="M32 6l6 17 18 1-14 11 5 18-15-10-15 10 5-18L8 24l18-1z"/>',
       refurbished: '<path d="M44 14a20 20 0 1 0 8 20"/><path d="M44 6v9h9"/><path d="M24 33l6 6 11-13"/>',
       all: '<rect x="8" y="8" width="20" height="20" rx="3"/><rect x="36" y="8" width="20" height="20" rx="3"/><rect x="8" y="36" width="20" height="20" rx="3"/><rect x="36" y="36" width="20" height="20" rx="3"/>',
       hubs: '<rect x="10" y="22" width="44" height="20" rx="4"/><path d="M18 32h4M28 32h4M38 32h8M32 22v-8h-6v-4"/>',
@@ -155,20 +173,22 @@
   function inCat(p, cat) {
     if (!cat) return true;
     if (cat === "refurbished") return !!p.rf;
-    if (cat === "deals") return !!p.su;
+    if (cat === "deals") return isDeal(p);
+    if (cat === "new") return isNew(p);
     if (p.c === cat) return true;
     return (p.t || []).indexOf(cat) >= 0;
   }
   function catList() {
     var counts = { all: P.length };
-    P.forEach(function (p) { counts[p.c] = (counts[p.c] || 0) + 1; if (p.rf) counts.refurbished = (counts.refurbished || 0) + 1; if (p.su) counts.deals = (counts.deals || 0) + 1; (p.t || []).forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
-    var L = [{ id: "all", name: "All items" }, { id: "deals", name: "Special deals" }].concat(CFG.categories, [{ id: "refurbished", name: "Refurbished" }], CFG.sections || []);
+    P.forEach(function (p) { counts[p.c] = (counts[p.c] || 0) + 1; if (p.rf) counts.refurbished = (counts.refurbished || 0) + 1; if (isDeal(p)) counts.deals = (counts.deals || 0) + 1; if (isNew(p)) counts["new"] = (counts["new"] || 0) + 1; (p.t || []).forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
+    var L = [{ id: "all", name: "All items" }, { id: "new", name: "What's new" }, { id: "deals", name: "Sales & deals" }].concat(CFG.categories, [{ id: "refurbished", name: "Refurbished" }], CFG.sections || []);
     return L.filter(function (c) { return counts[c.id]; }).map(function (c) { return { id: c.id, name: c.name, n: counts[c.id], href: c.id === "all" ? "/#/all" : "/#/c/" + c.id }; });
   }
   var COMPUTERISH = { laptops: 1, desktops: 1, handhelds: 1, tablets: 1, refurbished: 1 };
   function sortOptions(cat) {
     var o = [["p", "Price"], ["n", "Name"]];
-    if (cat === "deals") o.unshift(["su", "Offer ends"]);
+    if (cat === "deals") o.unshift(["dl", "Best deals"], ["su", "Offer ends"]);
+    if (cat === "new") o.unshift(["nw", "Date added"]);
     if (COMPUTERISH[cat]) {
       o.push(["ram", "Memory (RAM)"], ["sto", "Storage (GB)"], ["cpu", "Processor speed"]);
       if (cat !== "desktops") o.push(["scr", "Screen size"]);
@@ -179,18 +199,19 @@
     return o;
   }
   function getSort(cat) {
-    var def = cat === "deals" ? { k: "su", d: 1 } : { k: "p", d: 1 };
+    var def = cat === "deals" ? { k: "dl", d: 1 } : cat === "new" ? { k: "nw", d: -1 } : { k: "p", d: 1 };
     var st = load(sortKey(cat), def);
     if (typeof st !== "object" || !st) st = def;
     if (!sortOptions(cat).some(function (o) { return o[0] === st.k; })) st = def;
     return st;
   }
-  function sortKey(cat) { return cat === "deals" ? "tts-sort-deals" : "tts-sort2"; }
-  function dirLabel(k, d) { return k === "su" ? (d > 0 ? "Ending soonest" : "Ending last") : k === "p" ? (d > 0 ? "Lowest first" : "Highest first") : k === "n" ? (d > 0 ? "A to Z" : "Z to A") : (d > 0 ? "Smallest first" : "Largest first"); }
+  function sortKey(cat) { return cat === "deals" ? "tts-sort-deals2" : cat === "new" ? "tts-sort-new" : "tts-sort2"; }
+  function dirLabel(k, d) { return k === "dl" ? (d > 0 ? "Best first" : "Best last") : k === "nw" ? (d > 0 ? "Oldest first" : "Newest first") : k === "su" ? (d > 0 ? "Ending soonest" : "Ending last") : k === "p" ? (d > 0 ? "Lowest first" : "Highest first") : k === "n" ? (d > 0 ? "A to Z" : "Z to A") : (d > 0 ? "Smallest first" : "Largest first"); }
   function sortList(list, st) {
     var k = st.k, d = st.d;
     return list.sort(function (a, b) {
       if (k === "n") return d * a.n.localeCompare(b.n);
+      if (k === "dl") return d * (dealScore(a) - dealScore(b)) || a.p - b.p;
       var x = a[k], y = b[k];
       if (k !== "p") { if (!x && !y) return a.p - b.p; if (!x) return 1; if (!y) return -1; }
       return d * (x - y) || a.p - b.p;
@@ -230,7 +251,8 @@
       h += '<div class="crumbs"><a href="/#/">Shop</a> › ' + esc(cat ? catName(cat) : all ? "All items" : 'Search results for "' + query + '"') + "</div>";
       h += "<h2>" + esc(cat ? catName(cat) : all ? "All items" : "Search results" + (query ? " for \u201c" + query + "\u201d" : "")) + "</h2>";
       if (cat && (CFG.sections || []).some(function (x) { return x.id === cat; })) h += '<p class="hint">These are also listed under <a href="/#/c/accessories">Accessories</a>.</p>';
-      if (cat === "deals") h += '<p class="lead">Limited-time prices on new and refurbished tech. Each price ends at the time shown on the product; after that, I\'ll confirm the price and stock on request. ' + (list.length ? "" : "There are no specials on right now, so check back soon or ask me for a free custom quote.") + "</p>";
+      if (cat === "deals") h += '<p class="lead">Limited-time specials, recent price drops, and products priced well below the recommended retail price (RRP). Limited-time prices end at the time shown; after that, I\'ll confirm the price and stock on request. ' + (list.length ? "" : "There are no deals on right now, so check back soon or ask me for a free custom quote.") + "</p>";
+      if (cat === "new") h += '<p class="lead">Products added to the shop in the last ' + newDays() + ' days, newest first. ' + (list.length ? "" : "Nothing new has been added recently, so check back soon, or ask me for a free custom quote.") + "</p>";
     }
     if ((!cat && !query && !all) || COMPUTER_CATS[cat]) {
       h += '<section class="panel pickcta"><div><h2>Not sure which computer to get?</h2><p>Tell me what it\'s for and your budget, and I\'ll show you the best options. If nothing fits, I\'ll send you a free custom quote.</p></div>' +
@@ -244,9 +266,13 @@
     var home = !cat && !query && !all && !useF && !perthF;
     if (home) {
       h += '<div class="panel"><h2>Why buy from Tony?</h2>' + supportList() + "</div>" + elsewhereNote();
-      var deals = P.filter(function (p) { return p.su; }).sort(function (a, b) { return a.su - b.su; });
+      var fresh = P.filter(isNew).sort(function (a, b) { return b.nw - a.nw; });
+      if (fresh.length) {
+        h += '<section class="dealstrip newstrip"><div class="dealhead"><h2>What\'s new</h2><a class="btn small" href="/#/c/new">See all ' + fresh.length + ' new ›</a></div><p class="hint">Just added to the shop.</p><div class="grid">' + fresh.slice(0, 4).map(card).join("") + "</div></section>";
+      }
+      var deals = P.filter(isDeal).sort(function (a, b) { return dealScore(a) - dealScore(b); });
       if (deals.length) {
-        h += '<section class="dealstrip"><div class="dealhead"><h2>Special deals</h2><a class="btn small" href="/#/c/deals">See all ' + deals.length + " deal" + (deals.length === 1 ? "" : "s") + ' ›</a></div><p class="hint">Limited-time prices, ending soonest first.</p><div class="grid">' + deals.slice(0, 4).map(card).join("") + "</div></section>";
+        h += '<section class="dealstrip"><div class="dealhead"><h2>Sales &amp; deals</h2><a class="btn small" href="/#/c/deals">See all ' + deals.length + " deal" + (deals.length === 1 ? "" : "s") + ' ›</a></div><p class="hint">Limited-time specials first, then the biggest savings.</p><div class="grid">' + deals.slice(0, 4).map(card).join("") + "</div></section>";
       }
       h += "<h2>Popular picks</h2>";
       list = pickPopular();
@@ -306,9 +332,9 @@
   }
   function bindSearch() { /* search now lives in the header (see setupHeader) */ }
   function syncDealsLink() {
-    var a = document.getElementById("dealsLink"); if (!a) return;
-    var n = P.filter(function (p) { return p.su; }).length;
-    a.hidden = !n;
+    var a = document.getElementById("dealsLink"), w = document.getElementById("newLink");
+    if (a) a.hidden = !P.some(isDeal);
+    if (w) w.hidden = !P.some(isNew);
   }
   function setupHeader() {
     syncDealsLink();
@@ -341,7 +367,7 @@
     return '<div class="cardwrap"><a class="card" href="' + prodUrl(p) + '"><div class="pic">' + pic(p, "", true) + '</div><div class="body"><div class="name">' + esc(p.n) + "</div>" +
       (p.rf ? '<span class="chip rfchip">Refurbished' + (p.gr ? " · " + esc(p.gr.length === 1 ? "Grade " + p.gr : p.gr) : "") + "</span>" : "") +
       (p.sp.length ? '<div class="chips">' + p.sp.slice(0, 3).map(function (s) { return '<span class="chip">' + esc(s) + "</span>"; }).join("") + "</div>" : "") +
-      '<div class="price">' + priceText(p) + "</div>" + (p.su ? '<div class="special">' + esc(p.sl || "Special price") + '</div><div class="hint ends">Ends ' + esc(new Date(p.su).toLocaleString("en-AU", { timeZone: "Australia/Perth", weekday: "short", day: "numeric", month: "short" })) + "</div>" : "") + '<div class="hint">' + availText(p) + "</div>" + (p.low && !p.rf && !p.rq ? '<div class="low">Only a few left</div>' : "") + "</div></a>" + cmpBox(p) + "</div>";
+      '<div class="price">' + priceText(p) + "</div>" + (p.su ? '<div class="special">' + esc(p.sl || "Special price") + '</div><div class="hint ends">Ends ' + esc(new Date(p.su).toLocaleString("en-AU", { timeZone: "Australia/Perth", weekday: "short", day: "numeric", month: "short" })) + "</div>" : "") + tagsFor(p) + '<div class="hint">' + availText(p) + "</div>" + (p.low && !p.rf && !p.rq ? '<div class="low">Only a few left</div>' : "") + "</div></a>" + cmpBox(p) + "</div>";
   }
 
   function viewProduct(id) {
@@ -358,6 +384,9 @@
     if (p.u && p.u.length) h += "<div><b>Good for:</b> " + p.u.map(useName).map(esc).join(", ") + "</div>";
     if (p.w) h += "<div><b>Manufacturer's warranty:</b> " + esc(p.w) + "</div>";
     if (p.low && !p.rq) h += '<div class="low">Only a few left. I\'ll confirm stock before ordering.</div>';
+    if (isNew(p)) h += '<div class="note"><b>New in the shop</b> (added ' + new Date(p.nw).toLocaleDateString("en-AU", { timeZone: "Australia/Perth", day: "numeric", month: "long" }) + ").</div>";
+    if (!p.su && dropOf(p)) h += '<div class="special big"><b>Price drop:</b> now ' + money(p.p) + ", down from " + money(p.was) + " (save " + money(dropOf(p)) + ").</div>";
+    else if (!p.su && rrpSave(p)) h += '<div class="special big"><b>Save ' + money(rrpSave(p)) + "</b> off the recommended retail price of " + money(p.rrp) + ".</div>";
     if (p.su) h += '<div class="special big"><b>' + esc(specialText(p)) + ".</b> After that, the price and stock will be confirmed on request.</div>";
     if (p.exp) h += '<div class="note"><b>The special price for this item has ended.</b> Ask me and I\'ll confirm the current price and stock, usually within 1 business day.</div>';
     else if (p.rq) h += '<div class="note"><b>Sourced on request.</b> This refurbished item isn\'t kept in stock. Ask me and I\'ll confirm availability, condition and the final price, usually within 1 business day.</div>';
