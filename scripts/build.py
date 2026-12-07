@@ -78,6 +78,29 @@ def cat_for(path):
     return None
 
 
+# Ingram files its products under its own category names, so match those by keyword (checked in this order).
+INGRAM_CATS = [
+    ("tablets", r"\btablets?\b|\bipad\b|\bchromebook\b"),
+    ("laptops", r"\bnotebooks?\b|\blaptops?\b|\bultrabook"),
+    ("desktops", r"all.?in.?one|\baio\b|\bdesktops?\b|mini ?pc|\bnuc\b|small form factor|\bworkstation\b"),
+    ("monitors", r"\bmonitors?\b|\bdisplays?\b"),
+    ("printers", r"\bprinters?\b|\bscanners?\b|multifunction"),
+    ("networking", r"\brouters?\b|\bmesh\b|access point|network switch|\bswitches\b|powerline|range extender"),
+    ("backup", r"external (hard|ssd|drive|hdd)|portable (hdd|ssd|drive)|\bnas\b|usb flash|flash drive|memory card"),
+    ("accessories", r"docking|\bdocks?\b|\busb hubs?\b|keyboards?|\bmice\b|\bmouse\b|web ?cams?|headsets?|speakers?|laptop bags?|carry(ing)? cases?|backpacks?|display adapters?"),
+]
+
+
+def cat_for_ingram(it):
+    if EXCLUDE_PATH.search(it["path"].lower()):
+        return None
+    text = (it["path"] + " " + it["name"]).lower()
+    for cid, pat in INGRAM_CATS:
+        if re.search(pat, it["path"].lower()) or (cid in ("accessories",) and re.search(pat, text)):
+            return cid
+    return None
+
+
 # ---------------------------------------------------------------- helpers
 ACRONYMS = {"HP", "AMD", "USB", "SSD", "HDD", "FHD", "UHD", "QHD", "WUXGA", "WQXGA", "OLED", "IPS", "LED", "LCD",
             "RAM", "DDR4", "DDR5", "NVME", "PCIE", "HDMI", "VGA", "DP", "AI", "PC", "WIFI", "WI-FI", "BT", "LTE",
@@ -406,6 +429,129 @@ def read_leader(text):
             "src": 1,
         })
     return items
+
+
+# ---------------------------------------------------------------- Ingram Micro feed (SFTP, STDPRICE_FULL)
+INGRAM_FIELDS = {  # our key: normalised header fragments, first match wins (the file layout isn't published, so match loosely)
+    "mpn": ["vendorpartnumber", "vendorpartno", "vendorpart", "manufacturerpart", "mfrpart", "mfgpart", "mpn", "vpn"],
+    "code": ["ingrampartnumber", "ingrampartno", "ingrampart", "ingramsku", "sku", "partnumber", "itemnumber"],
+    "name": ["partdescription", "productdescription", "shortdescription", "description", "partname", "productname"],
+    "long": ["longdescription", "extendeddescription", "marketingdescription"],
+    "brand": ["vendorname", "manufacturer", "brand", "vendor"],
+    "cost": ["customerprice", "yourprice", "customercost", "dealerprice", "netprice", "costprice", "contractprice", "price"],
+    "rrp": ["retailprice", "rrp", "msrp", "srp", "listprice"],
+    "stock": ["qtyavailable", "availablequantity", "quantityavailable", "availqty", "totalavailable", "stockqty", "availability", "qtyavail", "onhand"],
+    "perth": ["perth", "westernaustralia", "waqty"],
+    "ean": ["eanupc", "upcean", "ean", "upc", "gtin", "barcode"],
+    "cat": ["category", "producttype", "productgroup", "class"],
+    "sub": ["subcategory", "subtype", "subgroup", "productclass"],
+    "warranty": ["warranty"],
+    "status": ["status", "partstatus", "active"],
+}
+
+
+def sniff_delimiter(line):
+    counts = {d: line.count(d) for d in ("\t", "|", ";", ",")}
+    return max(counts, key=counts.get)
+
+
+def read_ingram(text):
+    """Parse Ingram's STDPRICE_FULL text file into the same item dicts as the other feeds."""
+    lines = text.splitlines()
+    if not lines:
+        return []
+    delim = sniff_delimiter(lines[0])
+    rows = list(csv.reader(io.StringIO(text), delimiter=delim, quotechar='"'))
+    header = [re.sub(r"[^a-z0-9]", "", h.lower()) for h in rows[0]]
+    idx = {}
+    for key, frags in INGRAM_FIELDS.items():
+        for frag in frags:
+            hit = [i for i, h in enumerate(header) if frag in h
+                   and not (key in ("cost",) and any(w in h for w in ("retail", "rrp", "msrp", "list", "msrp")))
+                   and not (key == "brand" and ("part" in h or "sku" in h))
+                   and not (key == "code" and "vendor" in h)
+                   and not (key == "cat" and "sub" in h)
+                   and not (key == "name" and "long" in h)
+                   and not (key == "stock" and ("reserved" in h or "backorder" in h or "onorder" in h))
+                   and i not in idx.values()]
+            if hit:
+                idx[key] = hit[0]
+                break
+    print(f"Ingram: delimiter {delim!r}, {len(rows) - 1} rows, columns matched:",
+          {k: rows[0][v] for k, v in idx.items()}, file=sys.stderr)
+    print("Ingram: all columns:", rows[0], file=sys.stderr)
+    missing = [k for k in ("mpn", "name", "cost", "stock") if k not in idx]
+    if missing:
+        raise RuntimeError(f"Ingram file is missing columns I could not recognise: {missing}")
+
+    def g(r, k):
+        i = idx.get(k)
+        return r[i].strip() if i is not None and i < len(r) else ""
+
+    items = []
+    for r in rows[1:]:
+        if len(r) < 4:
+            continue
+        status = g(r, "status").upper()
+        if status in ("D", "DISCONTINUED", "INACTIVE", "N", "EOL", "OBSOLETE"):
+            continue
+        cost = num(g(r, "cost"))
+        rrp = num(g(r, "rrp"))
+        items.append({
+            "mpn": g(r, "mpn") or g(r, "code"),
+            "code": g(r, "code"),
+            "name": g(r, "name"),
+            "brand": g(r, "brand"),
+            "path": " > ".join(x for x in (g(r, "cat"), g(r, "sub")) if x),
+            "costEx": cost,
+            "rrpInc": rrp * (1 + CFG["pricing"]["gst"]) if rrp == rrp and rrp > 0 else float("nan"),
+            "stock": qty(g(r, "stock")),
+            "perth": qty(g(r, "perth")),
+            "image": "",
+            "gtin": re.sub(r"\D", "", g(r, "ean")),
+            "desc": g(r, "long"),
+            "warranty": g(r, "warranty"),
+            "src": 3,
+        })
+    return items
+
+
+def fetch_ingram():
+    """Download STDPRICE_FULL.TXT.zip from Ingram's SFTP server. Login details come from the environment only."""
+    import zipfile
+    user, pw = os.environ.get("INGRAM_SFTP_USER", "").strip(), os.environ.get("INGRAM_SFTP_PASS", "")
+    if not user or not pw:
+        print("Ingram Micro: no SFTP login set (INGRAM_SFTP_USER / INGRAM_SFTP_PASS); skipping", file=sys.stderr)
+        return ""
+    host = os.environ.get("INGRAM_SFTP_HOST", "mercury.ingrammicro.com").strip() or "mercury.ingrammicro.com"
+    path = os.environ.get("INGRAM_SFTP_PATH", "/ddc/download/STDPRICE_FULL.TXT.zip").strip() or "/ddc/download/STDPRICE_FULL.TXT.zip"
+    try:
+        import paramiko
+        t = paramiko.Transport((host, 22))
+        t.banner_timeout = 60
+        t.connect(username=user, password=pw)
+        fp = ":".join(f"{b:02x}" for b in __import__("hashlib").sha256(t.get_remote_server_key().asbytes()).digest())
+        pin = os.environ.get("INGRAM_SFTP_FINGERPRINT", "").strip().lower().replace("sha256:", "")
+        print(f"Ingram: server key SHA256 {fp}", file=sys.stderr)
+        if pin and pin != fp:
+            t.close()
+            raise RuntimeError("server key does not match INGRAM_SFTP_FINGERPRINT")
+        sftp = paramiko.SFTPClient.from_transport(t)
+        with sftp.open(path, "rb") as fh:
+            data = fh.read()
+        sftp.close(); t.close()
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            names = [n for n in z.namelist() if not n.endswith("/")]
+            raw = z.read(names[0])
+        for enc in ("utf-8-sig", "cp1252"):
+            try:
+                return raw.decode(enc)
+            except UnicodeDecodeError:
+                continue
+        return raw.decode("latin-1")
+    except Exception as e:  # keep building with the other suppliers
+        print(f"Ingram Micro: could not download feed: {type(e).__name__}: {e}", file=sys.stderr)
+        return ""
 
 
 # ---------------------------------------------------------------- pricing
@@ -963,18 +1109,28 @@ def tidy_products(products):
     return keep
 
 
-def build(leader_text, dicker_text, out_dir, deals_text=""):
+def build(leader_text, dicker_text, out_dir, deals_text="", ingram_text=""):
     raw = []
     if leader_text:
         raw += read_leader(leader_text)
     if dicker_text:
         raw += read_dicker(dicker_text)
+    if ingram_text:
+        try:
+            raw += read_ingram(ingram_text)
+        except Exception as e:
+            print(f"Ingram Micro: could not read the file: {e}", file=sys.stderr)
     print(f"Read {len(raw)} feed rows", file=sys.stderr)
 
     best = {}
+    unmatched = {}
     stats = {"kept": 0, "aboveRRP": 0, "both": 0}
     for it in raw:
-        cat = cat_for(it["path"])
+        cat = cat_for(it["path"]) or (cat_for_ingram(it) if it.get("src") == 3 else None)
+        if it.get("src") == 3:
+            stats["ingramRows"] = stats.get("ingramRows", 0) + 1
+            if not cat:
+                unmatched[it["path"] or "(no category)"] = unmatched.get(it["path"] or "(no category)", 0) + 1
         if HANDHELD_NAME.search(it["name"]) and (cat or re.search(r"notebook|gaming|console|tablet", it["path"], re.I)):
             cat = "handhelds"
         if not cat or it["stock"] <= 0 or not (it["costEx"] > 0):
@@ -1010,6 +1166,10 @@ def build(leader_text, dicker_text, out_dir, deals_text=""):
             if not winner.get(f) and loser.get(f):
                 winner[f] = loser[f]
         best[key] = winner
+
+    if stats.get("ingramRows"):
+        won = sum(1 for it in best.values() if it.get("src") == 3)
+        print(f"Ingram: {stats['ingramRows']} rows read, {won} products use Ingram's price/stock. Top categories with no shop match:", sorted(unmatched.items(), key=lambda x: -x[1])[:15], file=sys.stderr)
 
     products = []
     for key, it in best.items():
@@ -1063,7 +1223,7 @@ def build(leader_text, dicker_text, out_dir, deals_text=""):
             name = re.sub(r"\s*\b(refurbished|refurb|renewed|pre-?owned|ex-?demo|demo unit|demo|grade [abc])\b\s*", " ", name, flags=re.I)
             name = re.sub(r"^(\w+) \1\b", r"\1", re.sub(r"\s+", " ", name).strip(), flags=re.I)
         pr["n"] = name
-        promo = pr["k"] in (1, 2) and (PROMO_SPLIT.search(raw) or PROMO_SPLIT.search(name))  # supplier feeds only
+        promo = pr["k"] in (1, 2, 3) and (PROMO_SPLIT.search(raw) or PROMO_SPLIT.search(name))  # supplier feeds only
         if promo:
             src = raw if PROMO_SPLIT.search(raw) else name
             pr["_promo"] = promo_base(src, pr["b"])
@@ -1151,6 +1311,7 @@ def main():
     ap.add_argument("--leader-file")
     ap.add_argument("--dicker-file")
     ap.add_argument("--deals-file")
+    ap.add_argument("--ingram-file")
     ap.add_argument("--out", default=os.path.join(ROOT, "site"))
     a = ap.parse_args()
 
@@ -1169,10 +1330,11 @@ def main():
 
     leader = get(a.leader_file, "LEADER_FEED_URL", "Leader")
     dicker = get(a.dicker_file, "DICKER_FEED_URL", "Dicker Data")
-    if not leader and not dicker:
+    ingram = open(a.ingram_file, encoding="utf-8-sig", errors="replace").read() if a.ingram_file else fetch_ingram()
+    if not leader and not dicker and not ingram:
         sys.exit("No feed data available; leaving the live site unchanged.")
     deals = get(a.deals_file, "DEALS_FEED_URL", "Email deals")
-    products = build(leader, dicker, a.out, deals)
+    products = build(leader, dicker, a.out, deals, ingram)
     if len(products) < 20:
         sys.exit(f"Only {len(products)} products built; something is wrong, not publishing.")
 

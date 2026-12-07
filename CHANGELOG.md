@@ -1,5 +1,9 @@
 # Changelog – Tony's Tech Support Shop
 
+## v8.3 · 7 Dec 2026
+- **Ingram Micro** is now a third supplier. The nightly build downloads `STDPRICE_FULL.TXT.zip` from Ingram's SFTP server and merges it with Leader and Dicker Data (cheapest price wins, as before). The login is read from repository secrets only (see SETUP.md, Ingram Micro); nothing is stored in the repository. If the download fails the shop still builds from the other suppliers.
+- **Help me choose** has a new optional step "Fine-tune the specs": minimum memory (RAM) and storage, processor level, dedicated graphics, performance level (everyday, fast, very fast) and screen size. If nothing matches, the least important ones are relaxed and the page says which were left out. The choices are saved with the results link and included in quote requests.
+
 ## v8.2 · 5 Dec 2026
 - Products without a photo now show a type-matched drawing with the words "Photo to come" on cards and product pages.
 - Photo sharing between configurations of the same model is wider: a looser match on the first five words of the model name (only when every photo found for that name is the same picture), and refurbished listings can now borrow a photo too, with a note "Stock photo of this model, not the actual unit". A photo you add of one refurbished unit in the `photos` folder now covers the other units of that model.
