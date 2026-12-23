@@ -1,5 +1,8 @@
 # Changelog – Tony's Tech Support Shop
 
+## v8.7 · 23 Dec 2026
+- Sales & deals no longer shows "Price drop" or "Was $X" labels. A was price has to be one the item genuinely sold at for a reasonable time (Australian Consumer Law), and day-to-day supplier price movements aren't that. Price history is still recorded, and the labels can be turned back on with `deals.showDrops: true` in config.json. "Save $X off RRP" stays, with the existing believability limits.
+
 ## v8.6 · 7 Dec 2026
 - Sales & deals: supplier RRP figures that are not believable (more than 1.5x the shop price, such as placeholder $109,998 values) are ignored, and support plans and similar items are never shown as "Save $X off RRP". Adjust with `deals.rrpMaxRatio` in config.json.
 
