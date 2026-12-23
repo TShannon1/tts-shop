@@ -1,7 +1,7 @@
 /* Tony's Tech Support Shop – front end. Plain JavaScript, no build step. Version v7.10 · 2026-11-17 */
 (function () {
   "use strict";
-  var APP_VERSION = "v8.6";
+  var APP_VERSION = "v8.7";
   var P = [], CFG = null, BYID = {};
   var app = document.getElementById("app");
   var COMPUTER_CATS = { laptops: 1, desktops: 1, handhelds: 1 };
@@ -22,7 +22,7 @@
   var DAY = 86400000;
   function newDays() { return ((CFG && CFG.deals) || {}).newDays || 14; }
   function isNew(p) { return !!p.nw && !p.rq && Date.now() - p.nw < newDays() * DAY; }
-  function dropOf(p) { return p.was && p.was > p.p && !p.rq && Date.now() - (p.wd || 0) < (((CFG && CFG.deals) || {}).dropDays || 14) * DAY ? p.was - p.p : 0; }
+  function dropOf(p) { return ((CFG && CFG.deals) || {}).showDrops && p.was && p.was > p.p && !p.rq && Date.now() - (p.wd || 0) < (((CFG && CFG.deals) || {}).dropDays || 14) * DAY ? p.was - p.p : 0; }
   function rrpSave(p) { return p.rrp && p.rrp > p.p && !p.rq ? p.rrp - p.p : 0; }
   function isDeal(p) { return !!p.su || !!dropOf(p) || !!rrpSave(p); }
   function dealScore(p) { return p.su ? p.su : 1e15 - Math.max(dropOf(p), rrpSave(p)) * 1e6; }
@@ -251,7 +251,7 @@
       h += '<div class="crumbs"><a href="/#/">Shop</a> › ' + esc(cat ? catName(cat) : all ? "All items" : 'Search results for "' + query + '"') + "</div>";
       h += "<h2>" + esc(cat ? catName(cat) : all ? "All items" : "Search results" + (query ? " for \u201c" + query + "\u201d" : "")) + "</h2>";
       if (cat && (CFG.sections || []).some(function (x) { return x.id === cat; })) h += '<p class="hint">These are also listed under <a href="/#/c/accessories">Accessories</a>.</p>';
-      if (cat === "deals") h += '<p class="lead">Limited-time specials, recent price drops, and products priced well below the recommended retail price (RRP). Limited-time prices end at the time shown; after that, I\'ll confirm the price and stock on request. ' + (list.length ? "" : "There are no deals on right now, so check back soon or ask me for a free custom quote.") + "</p>";
+      if (cat === "deals") h += '<p class="lead">Limited-time specials and products priced well below the recommended retail price (RRP). Limited-time prices end at the time shown; after that, I\'ll confirm the price and stock on request. ' + (list.length ? "" : "There are no deals on right now, so check back soon or ask me for a free custom quote.") + "</p>";
       if (cat === "new") h += '<p class="lead">Products added to the shop in the last ' + newDays() + ' days, newest first. ' + (list.length ? "" : "Nothing new has been added recently, so check back soon, or ask me for a free custom quote.") + "</p>";
     }
     if ((!cat && !query && !all) || COMPUTER_CATS[cat]) {
