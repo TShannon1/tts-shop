@@ -1046,7 +1046,7 @@ def apply_discount_limits(products):
 
 
 # ---------------------------------------------------------------- what's new and deals
-DEAL_CFG = {"newDays": 14, "dropDays": 14, "dropMinPct": 5, "dropMinDollars": 10, "rrpMinPct": 15, "rrpMinDollars": 50, "rrpMax": 60, "rrpMaxRatio": 1.5, "suspectPct": 30, "bulkNew": 300}
+DEAL_CFG = {"newDays": 14, "dropDays": 14, "dropMinPct": 5, "dropMinDollars": 10, "rrpMinPct": 15, "rrpMinDollars": 50, "rrpMax": 60, "rrpMaxRatio": 1.5, "suspectPct": 30, "bulkNew": 300, "showDrops": False}
 DEAL_CFG.update(CFG.get("deals", {}) or {})
 HISTORY_FILE = os.environ.get("HISTORY_FILE", os.path.join(ROOT, ".cache", "history.json"))
 
@@ -1085,7 +1085,9 @@ def track_history(products, now):
         rec["s"] = today
         if rec.get("f") and now_ms - rec["f"] < DEAL_CFG["newDays"] * day_ms and not p.get("rq"):
             p["nw"] = rec["f"]; n_new += 1
-        if rec.get("was") and rec["was"] > p["p"] and now_ms - rec.get("wd", 0) < DEAL_CFG["dropDays"] * day_ms:
+        if DEAL_CFG.get("showDrops") and rec.get("was") and rec["was"] > p["p"] and now_ms - rec.get("wd", 0) < DEAL_CFG["dropDays"] * day_ms:
+            # "Was $X" labels are off by default (deals.showDrops): under Australian Consumer Law a was price
+            # must be one the item genuinely sold at for a reasonable time, and supplier feed jumps aren't that.
             p["was"], p["wd"] = rec["was"], rec["wd"]; n_drop += 1
         elif rec.get("was") and now_ms - rec.get("wd", 0) >= DEAL_CFG["dropDays"] * day_ms:
             rec.pop("was", None); rec.pop("wd", None)
@@ -1400,7 +1402,7 @@ def build(leader_text, dicker_text, out_dir, deals_text="", ingram_text=""):
     now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
     public_cfg = {
         "site": CFG["site"], "services": CFG["services"], "payments": CFG["payments"],
-        "orders": public_only(CFG["orders"], bool(CFG["orders"].get("relayUrl"))), "callout": CFG["callout"], "deals": {"newDays": DEAL_CFG["newDays"], "dropDays": DEAL_CFG["dropDays"]}, "roundTo": CFG["pricing"].get("roundTo", 1),
+        "orders": public_only(CFG["orders"], bool(CFG["orders"].get("relayUrl"))), "callout": CFG["callout"], "deals": {"newDays": DEAL_CFG["newDays"], "dropDays": DEAL_CFG["dropDays"], "showDrops": bool(DEAL_CFG.get("showDrops"))}, "roundTo": CFG["pricing"].get("roundTo", 1),
         "multiBuy": {k: v for k, v in (CFG["pricing"].get("multiBuy") or {}).items() if k in ("tiers", "minItemPrice")},
         "quotes": public_only(CFG.get("quotes", {}), bool(CFG["orders"].get("relayUrl"))),
         "returns": CFG.get("returns", {}),
