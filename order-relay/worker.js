@@ -6,6 +6,11 @@
 //   ORDER_WEBHOOK  (Secret)  Tech Automation inbound webhook for "Shop order alert" (texts you)
 //   QUOTE_WEBHOOK  (Secret)  Tech Automation inbound webhook for "Shop quote request email"
 //   SHOP_URL       (Text)    https://shop.tonystechsupport.com.au
+//   WEBHOOK_AUTH_HEADER (Text, optional)  header name Tech Automation asks for when its webhook
+//                                         Authorization is set to "API Key"
+//   WEBHOOK_AUTH_KEY    (Secret, optional) the key value for that header. With these set, the
+//                                         webhook links alone are useless to anyone else.
+// v1.1 · 30 Dec 2026: optional API key header for the Tech Automation webhooks.
 
 const MAX_BYTES = 30000;
 const hits = new Map(); // best-effort per-visitor limit; add a Cloudflare rate-limiting rule for a hard one
@@ -44,7 +49,12 @@ export default {
     if (!data || typeof data !== "object" || !data.ref || !data.name || !(data.phone || data.email)) return reply(400, "Missing details", origin);
     if (path === "/quote" && data.type !== "custom-quote") return reply(400, "Wrong type", origin);
 
-    const out = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+    const headers = { "Content-Type": "application/json" };
+    if (env.WEBHOOK_AUTH_HEADER && env.WEBHOOK_AUTH_KEY) headers[env.WEBHOOK_AUTH_HEADER] = env.WEBHOOK_AUTH_KEY;
+    let out;
+    try {
+      out = await fetch(hook, { method: "POST", headers, body: JSON.stringify(data), signal: AbortSignal.timeout(10000) });
+    } catch (e) { return reply(504, "Upstream timeout", origin); }
     return reply(out.ok ? 200 : 502, out.ok ? "OK" : "Upstream error", origin);
   },
 };
