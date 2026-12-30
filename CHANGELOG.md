@@ -1,5 +1,8 @@
 # Changelog – Tony's Tech Support Shop
 
+## v8.9 · 30 Dec 2026
+- Deals that look too good to be true (30% or more below RRP, or a price drop of 30% or more) are now **hidden** until you approve them. Each nightly run opens (or updates) a GitHub issue called "Deals held for review" listing them, and GitHub emails you when the held list changes. To show one, add its part number to `deals-approved.json`. Timed specials you set yourself are never held. Change the 30% with `deals.suspectPct` in config.json.
+
 ## v8.8 · 30 Dec 2026
 - Orders and quote requests now go through the private Cloudflare relay (tts-shop-orders.tonystechsupport.workers.dev). The Tech Automation webhook links are no longer in the public settings or on the website; they live as secrets in the relay.
 - Relay v1.1: can send an API key header to Tech Automation (WEBHOOK_AUTH_HEADER and WEBHOOK_AUTH_KEY), so the old links on their own stop working once the key is turned on; 10-second timeout on the call to Tech Automation.
