@@ -1,5 +1,9 @@
 # Changelog – Tony's Tech Support Shop
 
+## v8.8 · 30 Dec 2026
+- Orders and quote requests now go through the private Cloudflare relay (tts-shop-orders.tonystechsupport.workers.dev). The Tech Automation webhook links are no longer in the public settings or on the website; they live as secrets in the relay.
+- Relay v1.1: can send an API key header to Tech Automation (WEBHOOK_AUTH_HEADER and WEBHOOK_AUTH_KEY), so the old links on their own stop working once the key is turned on; 10-second timeout on the call to Tech Automation.
+
 ## v8.7 · 23 Dec 2026
 - Sales & deals no longer shows "Price drop" or "Was $X" labels. A was price has to be one the item genuinely sold at for a reasonable time (Australian Consumer Law), and day-to-day supplier price movements aren't that. Price history is still recorded, and the labels can be turned back on with `deals.showDrops: true` in config.json. "Save $X off RRP" stays, with the existing believability limits.
 

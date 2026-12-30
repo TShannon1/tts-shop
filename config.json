@@ -173,11 +173,13 @@
     "_stripeWorker": "Optional: URL of your Cloudflare Worker for instant card payments (see stripe-worker/README.md)."
   },
   "orders": {
-    "webhookUrl": "https://services.leadconnectorhq.com/hooks/41zLVG05mW3KqtPbPBHo/webhook-trigger/23b98e1c-c469-43a6-afe8-51dff16d54f7",
+    "relayUrl": "https://tts-shop-orders.tonystechsupport.workers.dev",
+    "_relayUrl": "Private Cloudflare relay (worker tts-shop-orders) that holds the Tech Automation webhook links as secrets. Orders and quotes go here.",
+    "webhookUrl": "",
     "_webhookUrl": "Paste your Tech Automation (GoHighLevel) Inbound Webhook URL here. Each order is sent there so the workflow can text you."
   },
   "quotes": {
-    "webhookUrl": "https://services.leadconnectorhq.com/hooks/41zLVG05mW3KqtPbPBHo/webhook-trigger/d0ec9301-fce5-4d88-a296-848f52fa5cea",
+    "webhookUrl": "",
     "email": "tony@tonystechsupport.com.au",
     "responseTime": "1 business day",
     "_webhookUrl": "Tech Automation inbound webhook that EMAILS Tony quote requests and saved picker results (workflow 'Shop quote request email')."
